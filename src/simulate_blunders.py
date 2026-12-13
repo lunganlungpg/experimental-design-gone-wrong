@@ -141,7 +141,7 @@ def simulate_blocking_the_wrong_way(
         for c in range(n_cols):
             trt = str(perm[c])
             col_num = c + 1
-            # Strong West -> East drop (-0.65 t/ha per column step)
+            # Strong West -> East drop: -5.5 % moisture and -0.65 t/ha yield per column step
             moisture_pct = 36.0 - 5.5 * (col_num - 1) + rng.normal(0.0, 0.9)
             trt_bump = true_effect if trt == "NanoKelp" else 0.0
             yield_t_ha = (

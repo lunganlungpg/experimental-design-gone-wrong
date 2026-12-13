@@ -13,7 +13,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install Python dependencies
-        run: pip install numpy pandas scipy statsmodels matplotlib seaborn pytest
+        run: pip install -r requirements.txt pytest nbconvert
       - name: Python tests (data generators + statistical invariants)
         run: pytest -v
       - uses: actions/setup-node@v5
@@ -23,3 +23,8 @@ jobs:
         run: node tests/js/stats.test.js
       - name: Peer Review Panic case generator tests
         run: node tests/js/scenarios.test.js
+      - name: Execute every lesson notebook end to end
+        run: |
+          for nb in 0*/*.ipynb; do
+            jupyter nbconvert --to notebook --execute "$nb" --output-dir /tmp/executed
+          done

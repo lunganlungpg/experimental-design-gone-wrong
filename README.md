@@ -43,6 +43,7 @@ Don't feel like opening Jupyter? Fair. The [`docs/`](docs/) folder is a **zero-i
 | What's in it | What you do | What you learn |
 |---|---|---|
 | 🎮 **Peer Review Panic (the game)** | **Single player:** climb from Unpaid Intern to Nobel-ish Laureate with 3 credibility flasks. **Multiplayer:** 2–4 players pass one device around; the loser reads a Reviewer #2 excuse aloud | Spotting six classic blunders in freshly generated studies, against the clock |
+| 📅 **Daily Case Files** | The same 5 studies for everyone on Earth today. Your first score counts, you get a 🟩🟥⏰ verdict grid to paste in the lab chat, and a 🔥 streak for every day in a row | Bragging rights, fairly earned |
 | 🌱 **Case 01 · Lazy Randomization** | Spray the 20 pots by the sunny door, then flip to 🎲 *actually randomize* | Confounding: the sun gets the credit, your product gets the press release |
 | 🌾 **Case 02 · Blocking the Wrong Way** | Rotate the blocks, and press 😈 *Fish for a seed* to see how “significant” seeds get found | Blocks must be uniform inside; seed-fishing is p-hacking with extra steps |
 | 🍃 **Case 03 · Pseudoreplication** | Drag “leaves per plant” to 50 and watch *n* inflate while the truth stays at 4 plants | The experimental unit, ICC and effective sample size |
@@ -83,7 +84,7 @@ pip install -r requirements.txt
 jupyter lab
 ```
 
-To verify the synthetic data generators and statistical invariants via `pytest`, plus the browser stats engine via Node:
+To verify the synthetic data generators and statistical invariants via `pytest`, plus the browser stats engine via Node (CI also executes every notebook end to end):
 
 ```bash
 pytest -v

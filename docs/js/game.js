@@ -41,6 +41,21 @@
   const AVATARS = ["🧑‍🔬", "👩‍🌾", "🦉", "🐸", "🤖", "🦄", "🐙", "🧙"];
   const DEFAULT_NAMES = ["Dr. Alpha", "Dr. Beta", "Dr. Gamma", "Dr. Delta"];
   const careerFor = (score) => CAREER.filter(([min]) => score >= min).pop();
+  const isSolo = () => G && G.mode !== "multi"; // solo and daily share Career Mode rules
+
+  /* Daily Case Files: everyone on Earth gets the same 5 studies today. */
+  const DAILY_ROUNDS = 5;
+  const DAILY_EPOCH = Date.UTC(2026, 0, 1);
+  const todayKey = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const dailyNumber = (key = todayKey()) => Math.floor((Date.parse(key + "T00:00:00Z") - DAILY_EPOCH) / 864e5) + 1;
+  const dailySeed = (key = todayKey()) => {
+    let h = 2166136261; // FNV-1a: tiny, deterministic, good enough for picking fake studies
+    for (const ch of "peer-review-panic:" + key) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+    return h >>> 0 & 0x7fffffff;
+  };
   const nextCareer = (score) => CAREER.find(([min]) => score < min);
 
   /* ======================================================================
@@ -221,13 +236,15 @@
   let lastTick = -1;
 
   function newGame({ mode, players, rounds, difficulty }) {
-    const seed = (Math.random() * 2 ** 31) | 0;
+    const daily = mode === "daily";
+    const seed = daily ? dailySeed() : (Math.random() * 2 ** 31) | 0;
+    if (daily) { rounds = DAILY_ROUNDS; difficulty = "tenure"; }
     G = {
       mode, rounds, difficulty, seed,
       seconds: DIFFICULTY[difficulty].seconds,
       players: players.map((p, i) => ({
         ...p, score: 0, streak: 0, bestStreak: 0, correct: 0, answered: 0,
-        lives: mode === "solo" ? 3 : Infinity, lifeline: true, out: false,
+        lives: mode === "multi" ? Infinity : 3, lifeline: true, out: false, history: [],
         deck: SC.deck(rounds, seed + i * 977),
       })),
       turn: 0,          // global turn counter
@@ -249,6 +266,8 @@
     stopTimer();
     G = null;
     const best = store.get("crimelab.highscore", 0);
+    const dailyDone = store.get("crimelab.daily." + todayKey(), null);
+    const dailyStreak = currentDailyStreak();
     const saved = store.get("crimelab.lobby", { mode: "solo", count: 2, names: DEFAULT_NAMES, rounds: 10, difficulty: "tenure" });
     stage().innerHTML = `
       <div class="lobby">
@@ -259,6 +278,12 @@
             <span>Career Mode: 3 credibility flasks, climb from Unpaid Intern to Nobel-ish Laureate.</span>
             ${best ? `<em>Your best: ${best.toLocaleString()} pts</em>` : "<em>No high score yet. Suspiciously clean record.</em>"}
           </button>
+          <button type="button" class="mode-card ${saved.mode === "daily" ? "on" : ""}" data-mode="daily" role="radio" aria-checked="${saved.mode === "daily"}">
+            <span class="mode-emoji">📅</span>
+            <strong>Daily Case Files #${dailyNumber()}</strong>
+            <span>Same 5 studies for everyone today. Compare scores with your lab and share your emoji verdict grid.</span>
+            ${dailyDone ? `<em>Today: ${dailyDone.score.toLocaleString()} pts ${esc(dailyDone.grid)}. New cases at midnight.</em>` : `<em>${dailyStreak ? `🔥 ${dailyStreak}-day streak. Don't break it.` : "Fresh cases, still warm from the printer."}</em>`}
+          </button>
           <button type="button" class="mode-card ${saved.mode === "multi" ? "on" : ""}" data-mode="multi" role="radio" aria-checked="${saved.mode === "multi"}">
             <span class="mode-emoji">👥</span>
             <strong>Multiplayer</strong>
@@ -268,7 +293,7 @@
         </div>
 
         <div class="lobby-grid">
-          <fieldset class="players" ${saved.mode === "solo" ? "hidden" : ""} id="playersBox">
+          <fieldset class="players" ${saved.mode !== "multi" ? "hidden" : ""} id="playersBox">
             <legend>Who's reviewing?</legend>
             <div class="count-row" role="radiogroup" aria-label="Number of players">
               ${[2, 3, 4].map((n) => `<button type="button" class="chip ${saved.count === n ? "on" : ""}" data-count="${n}">${n} players</button>`).join("")}
@@ -276,7 +301,7 @@
             <div id="nameRows"></div>
           </fieldset>
 
-          <fieldset class="settings">
+          <fieldset class="settings" id="settingsBox" ${saved.mode === "daily" ? "hidden" : ""}>
             <legend>Settings</legend>
             <label class="field">Studies per player
               <select id="gRounds">${[5, 8, 10].map((n) => `<option value="${n}" ${saved.rounds === n ? "selected" : ""}>${n}</option>`).join("")}</select>
@@ -329,7 +354,8 @@
     $$(".mode-card", stage()).forEach((c) => c.addEventListener("click", () => {
       mode = c.dataset.mode;
       $$(".mode-card", stage()).forEach((x) => { x.classList.toggle("on", x === c); x.setAttribute("aria-checked", x === c); });
-      $("#playersBox").hidden = mode === "solo";
+      $("#playersBox").hidden = mode !== "multi";
+      $("#settingsBox").hidden = mode === "daily";
       sound.click();
     }));
     $$("[data-count]", stage()).forEach((c) => c.addEventListener("click", () => {
@@ -347,7 +373,7 @@
       const rounds = +$("#gRounds").value;
       store.set("crimelab.lobby", { mode, count, names, rounds, difficulty });
       store.set("crimelab.avatars", avatars);
-      const players = mode === "solo"
+      const players = mode !== "multi"
         ? [{ name: "You", avatar: AVATARS[avatars[0] % AVATARS.length] }]
         : Array.from({ length: count }, (_, i) => ({
           name: (names[i] || DEFAULT_NAMES[i]).trim() || DEFAULT_NAMES[i],
@@ -401,7 +427,7 @@
   function hudHTML() {
     const p = active();
     const mult = multiplier(p.streak);
-    const lives = G.mode === "solo" ? `<span class="lives" title="Credibility">${"🧪".repeat(p.lives)}${"<i>💀</i>".repeat(3 - p.lives)}</span>` : "";
+    const lives = isSolo() ? `<span class="lives" title="Credibility">${"🧪".repeat(p.lives)}${"<i>💀</i>".repeat(3 - p.lives)}</span>` : "";
     const nxt = nextCareer(p.score);
     return `<div class="hud">
       <span class="who">${p.avatar} ${esc(p.name)}</span>
@@ -409,6 +435,7 @@
       <span>Score <b class="score-num">${p.score.toLocaleString()}</b></span>
       <span>Streak <b>${p.streak}</b>${mult > 1 ? ` <em class="mult">×${mult}</em>` : ""}</span>
       ${lives}
+      ${G.mode === "daily" ? `<span class="rank">📅 Daily #${dailyNumber()}</span>` : ""}
       ${G.mode === "solo" ? `<span class="rank">${careerFor(p.score)[2]} ${careerFor(p.score)[1]}${nxt ? ` <small>(next: ${nxt[1]} at ${nxt[0]})</small>` : ""}</span>` : ""}
     </div>`;
   }
@@ -530,10 +557,11 @@
       else if (choice === "legit") line = pickLine("publishedBlunder");
       else if (c.type === "legit") line = pickLine("rejectedLegit");
       else line = pickLine("wrongCrime");
-      if (G.mode === "solo") p.lives--;
-      if (G.mode === "solo" && p.lives === 1) line += " " + pickLine("lowLife");
+      if (isSolo()) p.lives--;
+      if (isSolo() && p.lives === 1) line += " " + pickLine("lowLife");
       sound.wrong();
     }
+    p.history.push(correct ? "🟩" : choice === null ? "⏰" : "🟥");
     hostSay(line);
 
     // Mark the buttons.
@@ -545,7 +573,7 @@
     $("#gLifeline").disabled = true;
 
     const t = SC.TYPES.find((x) => x.id === c.type);
-    const gameOver = G.mode === "solo" && p.lives <= 0;
+    const gameOver = isSolo() && p.lives <= 0;
     const last = isLastTurn() || gameOver;
     $("#gReveal").innerHTML = `
       <div class="reveal ${correct ? "ok" : "bad"}">
@@ -577,7 +605,7 @@
 
   function advance() {
     const p = active();
-    if (G.mode === "solo" && p.lives <= 0) return showResults();
+    if (isSolo() && p.lives <= 0) return showResults();
     if (isLastTurn()) return showResults();
     G.turn++;
     if (G.current < G.players.length - 1) G.current++;
@@ -590,34 +618,45 @@
     stopTimer();
     sound.fanfare();
     lab().confetti(120);
-    if (G.mode === "solo") return soloResults();
+    if (isSolo()) return soloResults();
     return multiResults();
   }
 
   function soloResults() {
     const p = G.players[0];
     const [, title, em] = careerFor(p.score);
+    const daily = G.mode === "daily";
     const best = store.get("crimelab.highscore", 0);
-    const isBest = p.score > best;
+    const isBest = !daily && p.score > best;
     if (isBest) store.set("crimelab.highscore", p.score);
+    const grid = p.history.join("") + "⬜".repeat(Math.max(0, G.rounds - p.history.length));
+    let dailyFirst = false;
+    if (daily) {
+      const key = "crimelab.daily." + todayKey();
+      dailyFirst = !store.get(key, null); // only the first attempt counts, like a real review deadline
+      if (dailyFirst) store.set(key, { score: p.score, grid });
+    }
     if (p.score >= 1800) lab().unlock("tenure");
     if (p.correct === G.rounds && p.answered === G.rounds) lab().unlock("flawless");
-    const share = `I reached ${title} ${em} with ${p.score.toLocaleString()} pts in Peer Review Panic (${p.correct}/${p.answered} blunders caught, ${DIFFICULTY[G.difficulty].label} mode). Can you spot the p-hack? A game by Lungh: ${location.href.split("#")[0]}#game`;
+    const share = daily
+      ? `Peer Review Panic 📅 Daily Case Files #${dailyNumber()}\n${grid}  ${p.score.toLocaleString()} pts · ${title} ${em}\nSpot the p-hack yourself: ${location.href.split("#")[0]}#game`
+      : `I reached ${title} ${em} with ${p.score.toLocaleString()} pts in Peer Review Panic (${p.correct}/${p.answered} blunders caught, ${DIFFICULTY[G.difficulty].label} mode). Can you spot the p-hack? A game by Lungh: ${location.href.split("#")[0]}#game`;
     stage().innerHTML = `
       <div class="g-results">
-        <p class="kick">${p.lives <= 0 ? "Career over (for now)" : "Review season complete"}</p>
+        <p class="kick">${daily ? `Daily Case Files #${dailyNumber()}${dailyFirst ? "" : " · practice run (your first score stands)"}` : p.lives <= 0 ? "Career over (for now)" : "Review season complete"}</p>
         <div class="big-avatar" aria-hidden="true">${em}</div>
         <h3>Career status: <span>${title}</span></h3>
         <dl class="final-stats">
           <div><dt>Score</dt><dd>${p.score.toLocaleString()}${isBest ? ' <em class="new-best">NEW BEST!</em>' : ""}</dd></div>
           <div><dt>Blunders caught</dt><dd>${p.correct}/${p.answered}</dd></div>
           <div><dt>Best streak</dt><dd>${p.bestStreak}</dd></div>
-          <div><dt>Difficulty</dt><dd>${DIFFICULTY[G.difficulty].label}</dd></div>
+          <div><dt>${daily ? "Daily streak" : "Difficulty"}</dt><dd>${daily ? `🔥 ${currentDailyStreak()} day${currentDailyStreak() === 1 ? "" : "s"}` : DIFFICULTY[G.difficulty].label}</dd></div>
         </dl>
+        <p class="verdict-grid" aria-label="Your answers, in order">${grid}</p>
         <p class="verdict-line">${soloVerdict(p)}</p>
         <p class="game-credit">A game by <a href="https://github.com/lunganlungpg">Lungh</a> · Peer Review Panic</p>
         <div class="btn-row center">
-          <button type="button" class="btn btn-primary" id="gAgain">🔁 Play again</button>
+          <button type="button" class="btn btn-primary" id="gAgain">${daily ? "🎲 Random game" : "🔁 Play again"}</button>
           <button type="button" class="btn" id="gShare">📋 Copy my score</button>
           <button type="button" class="btn" id="gLobby">🏠 Lobby</button>
         </div>
@@ -625,7 +664,24 @@
     $("#gAgain").addEventListener("click", () => { newGame({ mode: "solo", players: [{ name: "You", avatar: p.avatar }], rounds: G.rounds, difficulty: G.difficulty }); showCase(); });
     $("#gLobby").addEventListener("click", showLobby);
     $("#gShare").addEventListener("click", () => copy(share));
+    if (daily) {
+      hostSay(dailyFirst ? "Daily verdict filed. Post your grid in the lab chat and act humble about it." : "Practice run! Your official daily score is already locked in. Like a preregistration.");
+      return;
+    }
     hostSay(isBest ? "A new personal best! I'd frame it, but frames are not in the grant budget." : "Not bad. Not Nature, but not bad.");
+  }
+
+  /** Consecutive days (ending today, or yesterday if today isn't played yet) with a daily result. */
+  function currentDailyStreak() {
+    const d = new Date();
+    if (!store.get("crimelab.daily." + todayKey(), null)) d.setDate(d.getDate() - 1);
+    let n = 0;
+    for (;;) {
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      if (!store.get("crimelab.daily." + k, null)) return n;
+      n++;
+      d.setDate(d.getDate() - 1);
+    }
   }
 
   function soloVerdict(p) {
