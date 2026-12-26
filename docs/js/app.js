@@ -1060,3 +1060,13 @@ reject, p_adj, _, _ = multipletests(pvals, alpha=0.05, method="holm")
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
+
+/* areas that scroll can be reached and moved with the keyboard */
+(() => {
+  const reach = () => document.querySelectorAll("pre:not([aria-hidden])").forEach((e, i) => {
+    const need = e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1;
+    if (need && e.tabIndex < 0) { e.tabIndex = 0; e.setAttribute("role", "region"); e.setAttribute("aria-label", `Code ${i + 1}, scrolls`); }
+    else if (!need && e.getAttribute("role") === "region") { ["tabindex", "role", "aria-label"].forEach((a) => e.removeAttribute(a)); }
+  });
+  ["load", "resize", "click"].forEach((t) => addEventListener(t, () => setTimeout(reach, 300)));
+})();
