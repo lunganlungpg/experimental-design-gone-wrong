@@ -12,8 +12,9 @@
   --line: #1d1b27;
   --control: #3b6fd8;
   --treated: #ff7a35;
-  --danger: #e0344f;
-  --safe: #1c9a62;
+  --danger: #cf2742;
+  --safe: #147a4c;
+  --on-status: #fff;
   --accent: #8a5cf6;
   --gold: #ffc93c;
   --water: #4fb3ff;
@@ -44,6 +45,7 @@
     --treated: #ff9a5c;
     --danger: #ff5c77;
     --safe: #3fd08c;
+    --on-status: #1d1b27;
     --accent: #b394ff;
     --gold: #ffd25e;
     --wet-soil: #3f5a33;
@@ -63,6 +65,7 @@
   --treated: #ff9a5c;
   --danger: #ff5c77;
   --safe: #3fd08c;
+  --on-status: #1d1b27;
   --accent: #b394ff;
   --gold: #ffd25e;
   --wet-soil: #3f5a33;
@@ -132,7 +135,7 @@ code, pre, kbd { font-family: var(--font-mono); font-size: .88em; }
 .btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--line); }
 .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--line); }
 .btn-primary { background: var(--gold); color: #1d1b27; }
-.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger { background: var(--danger); color: var(--on-status); }
 .btn-ghost { background: color-mix(in srgb, var(--accent) 18%, var(--paper)); }
 .btn-big { font-size: 1.15rem; padding: .8em 1.4em; width: 100%; justify-content: center; font-family: var(--font-display); font-weight: 400; letter-spacing: .04em; }
 .btn[disabled] { opacity: .6; cursor: progress; }
@@ -201,7 +204,7 @@ code, pre, kbd { font-family: var(--font-mono); font-size: .88em; }
 @keyframes pop { 40% { transform: scale(1.18) rotate(-3deg); } }
 
 /* ---------- Cases ---------- */
-main { max-width: 1180px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px); }
+.lab { max-width: 1180px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px); }
 .case { padding: clamp(40px, 7vw, 80px) 0 10px; }
 .case-head { margin-bottom: 18px; }
 .case-no {
@@ -329,8 +332,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .quiz-q { font-size: 1.1rem; font-weight: 600; }
 .quiz-opts { display: grid; gap: 10px; margin: 14px 0; }
 .quiz-opts button { text-align: left; justify-content: flex-start; font-weight: 600; width: 100%; }
-.quiz-opts button.right { background: var(--safe); color: #fff; }
-.quiz-opts button.wrong { background: var(--danger); color: #fff; }
+.quiz-opts button.right { background: var(--safe); color: var(--on-status); }
+.quiz-opts button.wrong { background: var(--danger); color: var(--on-status); }
 .quiz-feedback { font-family: var(--font-hand); font-size: 1.45rem; line-height: 1.2; min-height: 1.5em; }
 .quiz-final { text-align: center; }
 .quiz-final .big { font: 3rem var(--font-display); margin: 0; }
@@ -454,7 +457,7 @@ kbd { font: 700 .75rem var(--font-mono); border: 2px solid var(--line); border-b
 .hud { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: .92rem; padding-bottom: 10px; }
 .hud .who { font-weight: 800; font-size: 1.05rem; }
 .hud b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-.hud .mult { font: 800 .85rem var(--font-mono); background: var(--danger); color: #fff; padding: 1px 6px; border-radius: 6px; font-style: normal; }
+.hud .mult { font: 800 .85rem var(--font-mono); background: var(--danger); color: var(--on-status); padding: 1px 6px; border-radius: 6px; font-style: normal; }
 .hud .lives { letter-spacing: 2px; }
 .hud .lives i { font-style: normal; opacity: .55; }
 .hud .rank { margin-left: auto; font-weight: 800; }
@@ -499,8 +502,8 @@ kbd { font: 700 .75rem var(--font-mono); border: 2px solid var(--line); border-b
 .answer.legit { background: color-mix(in srgb, var(--safe) 12%, var(--paper)); }
 .answer:disabled { cursor: default; }
 .answer.struck { opacity: .35; text-decoration: line-through; box-shadow: none; }
-.answer.right { background: var(--safe); color: #fff; animation: pop .4s; }
-.answer.wrong { background: var(--danger); color: #fff; animation: shake .12s linear 4; }
+.answer.right { background: var(--safe); color: var(--on-status); animation: pop .4s; }
+.answer.wrong { background: var(--danger); color: var(--on-status); animation: shake .12s linear 4; }
 .answer.right kbd, .answer.wrong kbd { background: rgba(255, 255, 255, .25); color: #fff; border-color: #fff; }
 .tools { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 
