@@ -3,7 +3,9 @@
  *
  * Each generator invents one fake-but-plausible study from a seed, runs the
  * analysis the authors ran (usually wrong), and also runs the honest one.
- * Every number is simulated and computed live; nothing is canned.
+ * Every number is simulated and computed live; nothing is canned. The headline
+ * always says what the figure shows (`diff` = treated minus control): the lie is
+ * in the design, not in the direction of the bars.
  *
  * Works in the browser (window.Scenarios) and in Node (for tests).
  * ========================================================================== */
@@ -50,6 +52,9 @@
   const pick = (r, arr) => arr[Math.floor(r.uniform() * arr.length)];
   const draw = (r, n, mu, sd) => Array.from({ length: n }, () => r.normal(mu, sd));
   const sem = (xs) => Math.sqrt(S.variance(xs) / xs.length);
+  /** "tomatoes" before another noun is "tomato": tomato leaves, chilli root mass. */
+  const SINGULAR = { tomatoes: "tomato", chillies: "chilli", strawberries: "strawberry" };
+  const adj = (crop) => SINGULAR[crop] || crop;
   const pct = (a, b) => Math.round((100 * (b - a)) / Math.abs(a));
   const tStr = (t, df, p) => `t(${df}) = ${Math.abs(t).toFixed(2)}, p = ${S.formatP(p)} ${S.stars(p)}`;
   const fStr = (F, d1, d2, p) => `F(${d1}, ${d2}) = ${F.toFixed(2)}, p = ${S.formatP(p)} ${S.stars(p)}`;
@@ -117,17 +122,18 @@
       const honest = S.tTest(C.map(S.mean), T.map(S.mean));
       return {
         type: "pseudo", ...b,
-        headline: `${b.product} enlarges ${b.crop} leaves by ${Math.abs(pct(S.mean(C.flat()), S.mean(T.flat())))}%!`,
+        headline: `${b.product} enlarges ${adj(b.crop)} leaves by ${pct(S.mean(C.flat()), S.mean(T.flat()))}%!`,
         methods: `${2 * k} plants were randomly assigned to ${b.product} or control (${k} each). We then measured <b>${L} leaves per plant</b>, giving a robust <b>n = ${k * L} per group</b>.`,
         stats: tStr(naive.t, naive.df, naive.p),
         figure: bars(["Control", b.product], [C.flat(), T.flat()]),
         unit: "cm²",
+        diff: naive.diff,
         naiveP: naive.p,
         honestP: honest.p,
         honestLabel: `t-test on plant means (n = ${k} plants per group)`,
         truth: `Leaves on one plant share its genes, roots and windowsill. The plant got the treatment, so there are only ${k} replicates per group, not ${k * L}.`,
       };
-    }, (s) => s.naiveP < 0.01 && s.honestP > 0.05);
+    }, (s) => s.diff > 0 && s.naiveP < 0.01 && s.honestP > 0.05);
   }
 
   function splitplot(seed) {
@@ -162,17 +168,18 @@
       const Ir = rows.filter((u) => u.irr === "Irrigated").map((u) => u.y);
       return {
         type: "splitplot", ...b,
-        headline: `Drip irrigation lifts the yield of ${b.crop} by ${Math.abs(pct(S.mean(Rn), S.mean(Ir)))}%!`,
+        headline: `Drip irrigation lifts the yield of ${b.crop} by ${pct(S.mean(Rn), S.mean(Ir))}%!`,
         methods: `In each of ${B} field blocks, one long strip was irrigated and one left rainfed (strips randomized). Each strip was split into ${CV} cultivar subplots. We ran a two-way ANOVA (irrigation × cultivar) on all <b>${rows.length} subplot yields</b>.`,
         stats: fStr(F, 1, dfW, S.fPValue(F, 1, dfW)),
         figure: bars(["Rainfed", "Irrigated"], [Rn, Ir]),
         unit: "t/ha",
+        diff: honest.diff,
         naiveP: S.fPValue(F, 1, dfW),
         honestP: honest.p,
         honestLabel: `irrigation vs whole-plot error (df = ${B - 1})`,
         truth: `Irrigation was randomized to ${2 * B} strips, not ${rows.length} subplots. Testing it against subplot noise (df = ${dfW}) instead of strip-to-strip noise (df = ${B - 1}) is split-plot amnesia.`,
       };
-    }, (s) => s.naiveP < 0.01 && s.honestP > 0.05);
+    }, (s) => s.diff > 0 && s.naiveP < 0.01 && s.honestP > 0.05);
   }
 
   function forking(seed) {
@@ -185,11 +192,12 @@
       const best = tests.reduce((a, t) => (t.p < a.p ? t : a));
       return {
         type: "forking", ...b,
-        headline: `${b.product} significantly improves ${b.crop} ${best.trait}!`,
+        headline: `${b.product} significantly ${best.diff > 0 ? "raises" : "lowers"} the ${best.trait} of ${b.crop}!`,
         methods: `To be thorough, we measured <b>${TRAITS.length} traits</b> on ${n} plants per group (height, root mass, chlorophyll, aroma, “vibes”…). ${b.product} significantly changed <b>${best.trait}</b>. The other traits were not the focus of this paper.`,
         stats: tStr(best.t, best.df, best.p),
         figure: bars(["Control", b.product], [best.C, best.T]),
         unit: "",
+        diff: best.diff,
         naiveP: best.p,
         honestP: Math.min(1, best.p * TRAITS.length),
         honestLabel: `Bonferroni correction for ${TRAITS.length} tests`,
@@ -221,13 +229,14 @@
         stats: tStr(naive.t, naive.df, naive.p),
         figure: { kind: "trace", trace: trace.filter((t) => t.n <= Math.min(MAX, n + 6)), stopAt: n },
         unit: "",
+        diff: naive.diff,
         naiveP: naive.p,
         honestP: full.p,
         honestLabel: `same experiment with n = ${MAX} fixed in advance`,
         truth: `Every peek is another lottery ticket. Stopping the moment p dips under 0.05 pushes the false-positive rate far above 5%. Fix n in advance.`,
         stopAt: n,
       };
-    }, (s) => s.stopAt < 34 && s.naiveP < 0.05 && s.honestP > 0.05);
+    }, (s) => s.diff > 0 && s.stopAt < 34 && s.naiveP < 0.05 && s.honestP > 0.05);
   }
 
   function rtm(seed) {
@@ -272,6 +281,7 @@
         stats: tStr(t.t, t.df, t.p),
         figure: bars(["Control", b.product], [C, T]),
         unit: "g",
+        diff: t.diff,
         naiveP: t.p,
         honestP: t.p,
         honestLabel: "the same pre-registered test",
@@ -279,7 +289,7 @@
           ? "Randomized, blinded, pre-registered, one outcome, right unit. Sometimes a result is just… real."
           : "Randomized, blinded, pre-registered, and they published a null result. That's not a crime; that's heroism.",
       };
-    }, (s) => (real ? s.naiveP < 0.01 : s.naiveP > 0.2));
+    }, (s) => (real ? s.diff > 0 && s.naiveP < 0.01 : s.naiveP > 0.2));
   }
 
   const GENERATORS = { confound, pseudo, splitplot, forking, peeking, rtm, legit };

@@ -50,6 +50,26 @@ check("legit: same test both ways; real effects significant, nulls not", () => {
   }
 });
 
+check("the headline agrees with the figure", () => {
+  for (const type of ["confound", "pseudo", "splitplot", "forking", "rtm", "legit"]) {
+    for (let seed = 0; seed < 200; seed++) {
+      const c = SC.make(type, seed);
+      if (type === "legit" && seed % 2) continue; // "does nothing": no direction
+      const [before, after] = c.figure.bars;
+      const claimsLess = / lowers /.test(c.headline);
+      assert.equal(after.mean < before.mean, claimsLess, `${type} ${seed}: ${c.headline}`);
+      assert.ok(!/-\d+%/.test(c.headline), c.headline);
+    }
+  }
+  for (let seed = 0; seed < 200; seed++) assert.ok(SC.make("peeking", seed).diff > 0);
+});
+
+check("no \"tomatoes leaves\"", () => {
+  for (let seed = 0; seed < 200; seed++) {
+    assert.doesNotMatch(SC.make("pseudo", seed).headline, /(tomatoes|chillies|strawberries) leaves/);
+  }
+});
+
 check("cases are reproducible from their seed", () => {
   for (const type of Object.keys(SC.GENERATORS)) {
     assert.deepEqual(SC.make(type, 42), SC.make(type, 42));
